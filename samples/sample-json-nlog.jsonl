@@ -1,0 +1,5 @@
+{"time":"2026-04-12 09:00:00.1200","level":"INFO","logger":"RX.Server.Bootstrap","message":"Startup Server - JSON logging pipeline initialized"}
+{"time":"2026-04-12 09:00:01.4510","level":"DEBUG","logger":"RX.Api.Router","message":"Registered 38 HTTP endpoints","requestId":"init-001"}
+{"time":"2026-04-12 09:00:12.8832","level":"WARN","logger":"RX.Auth.OAuth","message":"Refresh token nearing expiration for tenant 'acme-corp'","tenant":"acme-corp"}
+{"time":"2026-04-12 09:01:05.3091","level":"ERROR","logger":"RX.Billing.InvoiceWorker","message":"Failed to generate PDF invoice","exception":"System.IO.IOException: Disk quota exceeded on volume D:\\Invoices\n   at RX.Billing.InvoiceWorker.SavePdfAsync(Invoice inv) in InvoiceWorker.cs:line 92"}
+{"time":"2026-04-12 09:02:00.0044","level":"INFO","logger":"RX.Server.Bootstrap","message":"Startup Server - Worker pool scaled to 8 instances"}

@@ -1,0 +1,1315 @@
+<Window x:Class="RXLogViewer.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="{Binding WindowTitle}"
+        Width="1380"
+        Height="860"
+        MinWidth="960"
+        MinHeight="620"
+        WindowStartupLocation="CenterScreen"
+        AllowDrop="True"
+        PreviewDragEnter="Window_PreviewDragOver"
+        PreviewDragOver="Window_PreviewDragOver"
+        PreviewDragLeave="Window_PreviewDragLeave"
+        PreviewDrop="Window_PreviewDrop"
+        PreviewKeyDown="Window_PreviewKeyDown"
+        Background="{DynamicResource AppBgBrush}"
+        Foreground="{DynamicResource TextPrimaryBrush}"
+        FontFamily="Segoe UI">
+
+    <Window.InputBindings>
+        <KeyBinding Modifiers="Control" Key="O" Command="{Binding OpenFileCommand}"/>
+        <KeyBinding Modifiers="Control" Key="W" Command="{Binding CloseTabCommand}"/>
+        <KeyBinding Modifiers="Control" Key="Tab" Command="{Binding NextTabCommand}"/>
+        <KeyBinding Modifiers="Control+Shift" Key="Tab" Command="{Binding PreviousTabCommand}"/>
+        <KeyBinding Modifiers="Control" Key="B" Command="{Binding ActiveDocument.ToggleBookmarkCommand}"/>
+        <KeyBinding Key="F2" Command="{Binding ActiveDocument.NextBookmarkCommand}"/>
+        <KeyBinding Modifiers="Shift" Key="F2" Command="{Binding ActiveDocument.PreviousBookmarkCommand}"/>
+        <KeyBinding Key="F3" Command="{Binding ActiveDocument.NextSearchMatchCommand}"/>
+        <KeyBinding Modifiers="Shift" Key="F3" Command="{Binding ActiveDocument.PreviousSearchMatchCommand}"/>
+    </Window.InputBindings>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- ROW 0: TOP TOOLBAR & FULL-TEXT SEARCH -->
+        <Border Grid.Row="0"
+                Background="{DynamicResource SurfaceBrush}"
+                BorderBrush="{DynamicResource SubtleBorderBrush}"
+                BorderThickness="0,0,0,1"
+                Padding="12,8">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <!-- Toolbar Row 0 -->
+                <DockPanel Grid.Row="0" LastChildFill="False">
+                    <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
+                        <Border Background="{DynamicResource LogoBgBrush}" CornerRadius="6" Padding="8,4" Margin="0,0,10,0" VerticalAlignment="Center">
+                            <TextBlock Text="RX" Foreground="{DynamicResource LogoFgBrush}" FontWeight="Bold" FontSize="13"/>
+                        </Border>
+
+                        <Button Content="📂 Datei öffnen"
+                                ToolTip="NLog-Datei(en) in neuem Tab öffnen (Strg+O)"
+                                Command="{Binding OpenFileCommand}"
+                                Style="{StaticResource PrimaryButtonStyle}"
+                                Margin="0,0,6,0"/>
+
+                        <Button Content="⚙ Muster ändern"
+                                ToolTip="Import-Konfiguration / Live-Vorschau für den aktuellen Tab anpassen"
+                                Command="{Binding ReopenImportDialogCommand}"
+                                Style="{StaticResource ToolbarButtonStyle}"
+                                Margin="0,0,10,0"/>
+
+                        <Rectangle Width="1" Fill="{DynamicResource SubtleBorderBrush}" Margin="0,3,10,3"/>
+
+                        <!-- Global Highlight Rules -->
+                        <Button Content="{Binding HighlightRulesButtonLabel}"
+                                ToolTip="Regeln für automatische farbliche Zeilenmarkierung konfigurieren (gilt für alle Tabs)"
+                                Command="{Binding ManageHighlightRulesCommand}"
+                                Style="{StaticResource ToolbarButtonStyle}"
+                                Margin="0,0,8,0"/>
+
+                        <!-- Active Document Bookmarks Controls -->
+                        <Grid Margin="0,0,6,0" IsEnabled="{Binding HasOpenDocuments}">
+                            <ToggleButton x:Name="BookmarksPopupToggle"
+                                          Content="{Binding ActiveDocument.BookmarksButtonLabel, FallbackValue='Bookmarks'}"
+                                          ToolTip="Alle gesetzten Bookmarks im aktuellen Tab anzeigen"
+                                          Style="{StaticResource ToolbarToggleButtonStyle}"/>
+                            <Popup IsOpen="{Binding IsChecked, ElementName=BookmarksPopupToggle}"
+                                   PlacementTarget="{Binding ElementName=BookmarksPopupToggle}"
+                                   Placement="Bottom"
+                                   StaysOpen="False"
+                                   AllowsTransparency="True">
+                                <Border Background="{DynamicResource PopupBgBrush}"
+                                        BorderBrush="{DynamicResource BorderBrushLight}"
+                                        BorderThickness="1"
+                                        CornerRadius="6"
+                                        Padding="8"
+                                        Width="420"
+                                        MaxHeight="340">
+                                    <Border.Effect>
+                                        <DropShadowEffect BlurRadius="12" ShadowDepth="2" Opacity="0.22"/>
+                                    </Border.Effect>
+                                    <Grid DataContext="{Binding ActiveDocument}">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="*"/>
+                                        </Grid.RowDefinitions>
+                                        <DockPanel Grid.Row="0" Margin="0,0,0,6">
+                                            <TextBlock Text="Gesetzte Bookmarks (aktueller Tab)"
+                                                       FontWeight="SemiBold"
+                                                       FontSize="12"
+                                                       Foreground="{DynamicResource TextPrimaryBrush}"
+                                                       VerticalAlignment="Center"/>
+                                            <Button Content="Alle löschen"
+                                                    Command="{Binding ClearAllBookmarksCommand}"
+                                                    Style="{StaticResource ToolbarButtonStyle}"
+                                                    Padding="6,2"
+                                                    FontSize="11"
+                                                    HorizontalAlignment="Right"/>
+                                        </DockPanel>
+
+                                        <TextBlock Grid.Row="1"
+                                                   Text="Noch keine Bookmarks gesetzt. Klicken Sie auf ★ in einer Zeile oder drücken Sie Strg+B."
+                                                   Foreground="{DynamicResource TextMutedBrush}"
+                                                   TextWrapping="Wrap"
+                                                   FontSize="11.5"
+                                                   Margin="2,8"
+                                                   Visibility="{Binding HasBookmarks, Converter={StaticResource InverseBoolToVis}}"/>
+
+                                        <ListBox Grid.Row="1"
+                                                 ItemsSource="{Binding BookmarkedEntries}"
+                                                 BorderThickness="0"
+                                                 MaxHeight="260"
+                                                 HorizontalContentAlignment="Stretch">
+                                            <ListBox.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Button Command="{Binding DataContext.ActiveDocument.JumpToBookmarkCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                            CommandParameter="{Binding}"
+                                                            Click="BookmarkMenuItem_Click"
+                                                            Background="Transparent"
+                                                            BorderThickness="0"
+                                                            HorizontalContentAlignment="Stretch"
+                                                            Cursor="Hand"
+                                                            Padding="4,4">
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="52"/>
+                                                                <ColumnDefinition Width="64"/>
+                                                                <ColumnDefinition Width="*"/>
+                                                            </Grid.ColumnDefinitions>
+                                                            <TextBlock Grid.Column="0"
+                                                                       Text="{Binding LineNumber, StringFormat='Z. {0}'}"
+                                                                       FontWeight="SemiBold"
+                                                                       Foreground="{DynamicResource AccentBrush}"
+                                                                       FontSize="11.5"/>
+                                                            <TextBlock Grid.Column="1"
+                                                                       Text="{Binding LevelText}"
+                                                                       FontWeight="SemiBold"
+                                                                       FontSize="11"
+                                                                       Foreground="{Binding Level, Converter={StaticResource LevelToBrush}, ConverterParameter=BadgeFg}"/>
+                                                            <TextBlock Grid.Column="2"
+                                                                       Text="{Binding Message}"
+                                                                       TextTrimming="CharacterEllipsis"
+                                                                       FontSize="11.5"
+                                                                       Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                                        </Grid>
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ListBox.ItemTemplate>
+                                        </ListBox>
+                                    </Grid>
+                                </Border>
+                            </Popup>
+                        </Grid>
+
+                        <Button Content="▲"
+                                ToolTip="Vorheriger Bookmark (Umschalt+F2)"
+                                Command="{Binding ActiveDocument.PreviousBookmarkCommand}"
+                                Style="{StaticResource ToolbarButtonStyle}"
+                                Padding="7,4"
+                                Margin="0,0,3,0"/>
+                        <Button Content="▼"
+                                ToolTip="Nächster Bookmark (F2)"
+                                Command="{Binding ActiveDocument.NextBookmarkCommand}"
+                                Style="{StaticResource ToolbarButtonStyle}"
+                                Padding="7,4"
+                                Margin="0,0,6,0"/>
+
+                        <ToggleButton Content="★ Nur Bookmarks"
+                                      IsChecked="{Binding ActiveDocument.ShowOnlyBookmarks}"
+                                      IsEnabled="{Binding HasOpenDocuments}"
+                                      ToolTip="Nur mit Bookmark markierte Zeilen anzeigen"
+                                      Style="{StaticResource ToolbarToggleButtonStyle}"
+                                      Margin="0,0,10,0"/>
+
+                        <Rectangle Width="1" Fill="{DynamicResource SubtleBorderBrush}" Margin="0,3,10,3"/>
+
+                        <!-- Copy Selected Rows (Structured Format) -->
+                        <Button Content="{Binding ActiveDocument.CopySelectedButtonLabel, FallbackValue='📋 Kopieren'}"
+                                Command="{Binding ActiveDocument.CopySelectedEntriesCommand}"
+                                ToolTip="Alle markierten Zeilen strukturiert in die Zwischenablage kopieren (Strg+C)"
+                                Style="{StaticResource ToolbarButtonStyle}"
+                                Margin="0,0,8,0"/>
+
+                        <!-- Reset All Filters -->
+                        <Button Content="✕ Alle Filter zurücksetzen"
+                                Command="{Binding ActiveDocument.ResetAllFiltersCommand}"
+                                IsEnabled="{Binding HasOpenDocuments}"
+                                ToolTip="Alle Spaltenfilter, Zeitraum, Volltextsuche und Bookmark-Filter im aktuellen Tab zurücksetzen">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource ToolbarButtonStyle}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding ActiveDocument.HasActiveFilters}" Value="True">
+                                            <Setter Property="Background" Value="{DynamicResource DangerSoftBgBrush}"/>
+                                            <Setter Property="BorderBrush" Value="{DynamicResource DangerSoftBorderBrush}"/>
+                                            <Setter Property="Foreground" Value="{DynamicResource DangerSoftFgBrush}"/>
+                                            <Setter Property="FontWeight" Value="SemiBold"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                    </StackPanel>
+
+                    <!-- Right-aligned Settings Menu (Gear Icon) -->
+                    <Grid DockPanel.Dock="Right">
+                        <ToggleButton x:Name="SettingsPopupToggle"
+                                      Content="⚙ Einstellungen"
+                                      ToolTip="Einstellungen (Theme, Standard-Import-Konfiguration &amp; Beispiel-Log)"
+                                      Style="{StaticResource ToolbarToggleButtonStyle}"
+                                      Padding="10,5"/>
+                        <Popup IsOpen="{Binding IsChecked, ElementName=SettingsPopupToggle}"
+                               PlacementTarget="{Binding ElementName=SettingsPopupToggle}"
+                               Placement="Bottom"
+                               HorizontalOffset="-220"
+                               StaysOpen="False"
+                               AllowsTransparency="True">
+                            <Border Background="{DynamicResource PopupBgBrush}"
+                                    BorderBrush="{DynamicResource BorderBrushLight}"
+                                    BorderThickness="1"
+                                    CornerRadius="8"
+                                    Padding="14"
+                                    Width="335">
+                                <Border.Effect>
+                                    <DropShadowEffect BlurRadius="16" ShadowDepth="3" Opacity="0.24"/>
+                                </Border.Effect>
+                                <StackPanel>
+                                    <TextBlock Text="Einstellungen"
+                                               FontSize="14"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextPrimaryBrush}"
+                                               Margin="0,0,0,10"/>
+
+                                    <!-- Theme Switch Section -->
+                                    <TextBlock Text="Erscheinungsbild (Theme)"
+                                               FontSize="11.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextSecondaryBrush}"
+                                               Margin="0,0,0,6"/>
+
+                                    <Grid Margin="0,0,0,12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="6"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <RadioButton Grid.Column="0"
+                                                     GroupName="ThemeModeGroup"
+                                                     Content="☀️ Light Mode"
+                                                     IsChecked="{Binding IsDarkMode, Converter={StaticResource InverseBool}, Mode=TwoWay}"
+                                                     Style="{StaticResource ToolbarRadioButtonStyle}"
+                                                     Padding="8,6"/>
+                                        <RadioButton Grid.Column="2"
+                                                     GroupName="ThemeModeGroup"
+                                                     Content="🌙 Dark Mode"
+                                                     IsChecked="{Binding IsDarkMode, Mode=TwoWay}"
+                                                     Style="{StaticResource ToolbarRadioButtonStyle}"
+                                                     Padding="8,6"/>
+                                    </Grid>
+
+                                    <Separator Background="{DynamicResource SubtleBorderBrush}" Margin="0,0,0,10"/>
+
+                                    <!-- Default Import Configuration Section -->
+                                    <TextBlock Text="Standard-Import-Konfiguration (Default)"
+                                               FontSize="11.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextSecondaryBrush}"
+                                               Margin="0,0,0,5"/>
+
+                                    <ComboBox ItemsSource="{Binding SavedImportProfiles}"
+                                              SelectedItem="{Binding SelectedDefaultProfile, Mode=TwoWay}"
+                                              DisplayMemberPath="DisplayName"
+                                              Padding="8,5"
+                                              FontSize="12"
+                                              Margin="0,0,0,8"/>
+
+                                    <CheckBox Content="Immer Import-Dialog vor dem Öffnen anzeigen"
+                                              IsChecked="{Binding AlwaysShowImportDialog}"
+                                              FontSize="11.5"
+                                              Margin="0,0,0,8"/>
+
+                                    <Button Content="📂 Datei mit Import-Dialog öffnen…"
+                                            Command="{Binding OpenFileWithImportDialogCommand}"
+                                            Click="SettingsMenuItem_Click"
+                                            Style="{StaticResource ToolbarButtonStyle}"
+                                            HorizontalContentAlignment="Left"
+                                            Padding="10,6"
+                                            Margin="0,0,0,10"
+                                            ToolTip="Öffnet eine Datei gezielt über den Import-Dialog (z. B. für ein abweichendes Format)"/>
+
+                                    <Separator Background="{DynamicResource SubtleBorderBrush}" Margin="0,0,0,10"/>
+
+                                    <!-- Sample Log Section -->
+                                    <TextBlock Text="Testdaten"
+                                               FontSize="11.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextSecondaryBrush}"
+                                               Margin="0,0,0,6"/>
+
+                                    <Button Content="🧪 Beispiel-Log laden"
+                                            Command="{Binding OpenSampleLogCommand}"
+                                            Click="SettingsMenuItem_Click"
+                                            Style="{StaticResource ToolbarButtonStyle}"
+                                            HorizontalContentAlignment="Left"
+                                            Padding="10,7"
+                                            ToolTip="Lädt das mitgelieferte NLog-Beispiel in einem neuen Tab"/>
+
+                                    <TextBlock Text="Theme, Standard-Konfiguration und Markierungsregeln werden automatisch lokal gespeichert."
+                                               FontSize="10.5"
+                                               Foreground="{DynamicResource TextMutedBrush}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,10,0,0"/>
+                                </StackPanel>
+                            </Border>
+                        </Popup>
+                    </Grid>
+                </DockPanel>
+
+                <!-- Toolbar Row 1: Full-Text Search Bar (bound to ActiveDocument) -->
+                <Grid Grid.Row="1" Margin="0,8,0,0" IsEnabled="{Binding HasOpenDocuments}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <TextBlock Grid.Column="0"
+                               Text="Volltextsuche:"
+                               FontSize="12"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
+                               VerticalAlignment="Center"
+                               Margin="0,0,8,0"/>
+
+                    <Grid Grid.Column="1" MaxWidth="560" HorizontalAlignment="Left" Width="520">
+                        <TextBox x:Name="SearchTextBox"
+                                 Text="{Binding ActiveDocument.SearchText, UpdateSourceTrigger=PropertyChanged}"
+                                 Tag="Über alle Spalten und vollständige Systemmeldungen suchen… (Strg+F)"
+                                 Style="{StaticResource FilterTextBoxStyle}"
+                                 FontSize="12.5"
+                                 Padding="8,5,28,5"
+                                 KeyDown="SearchTextBox_KeyDown"/>
+                        <Button Content="✕"
+                                Command="{Binding ActiveDocument.ClearSearchCommand}"
+                                Visibility="{Binding ActiveDocument.SearchText, Converter={StaticResource StringNotEmptyToVis}}"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Center"
+                                Margin="0,0,4,0"
+                                Width="22"
+                                Height="22"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                Foreground="{DynamicResource TextMutedBrush}"
+                                Cursor="Hand"
+                                ToolTip="Suche leeren"/>
+                    </Grid>
+
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
+                        <ToggleButton Content="Aa"
+                                      IsChecked="{Binding ActiveDocument.SearchCaseSensitive}"
+                                      ToolTip="Groß-/Kleinschreibung beachten"
+                                      Style="{StaticResource ToolbarToggleButtonStyle}"
+                                      Padding="8,4"
+                                      FontWeight="SemiBold"
+                                      Margin="0,0,5,0"/>
+
+                        <ToggleButton Content="Nur Treffer anzeigen"
+                                      IsChecked="{Binding ActiveDocument.FilterToSearchMatchesOnly}"
+                                      ToolTip="Tabelle auf Zeilen einschränken, die den Suchbegriff enthalten"
+                                      Style="{StaticResource ToolbarToggleButtonStyle}"
+                                      Padding="8,4"
+                                      Margin="0,0,8,0"/>
+
+                        <Button Content="▲ Zurück"
+                                Command="{Binding ActiveDocument.PreviousSearchMatchCommand}"
+                                ToolTip="Vorheriger Suchtreffer (Umschalt+F3)"
+                                Style="{StaticResource ToolbarButtonStyle}"
+                                Padding="8,4"
+                                Margin="0,0,4,0"/>
+
+                        <Button Content="▼ Weiter"
+                                Command="{Binding ActiveDocument.NextSearchMatchCommand}"
+                                ToolTip="Nächster Suchtreffer (F3)"
+                                Style="{StaticResource ToolbarButtonStyle}"
+                                Padding="8,4"
+                                Margin="0,0,10,0"/>
+
+                        <TextBlock Text="{Binding ActiveDocument.SearchMatchSummary}"
+                                   FontSize="12"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource AccentBrush}"
+                                   VerticalAlignment="Center"
+                                   MinWidth="90"/>
+                    </StackPanel>
+                </Grid>
+            </Grid>
+        </Border>
+
+        <!-- ROW 1: MULTI-DOCUMENT TAB STRIP -->
+        <Border Grid.Row="1"
+                Background="{DynamicResource SurfaceAltBrush}"
+                BorderBrush="{DynamicResource SubtleBorderBrush}"
+                BorderThickness="0,0,0,1"
+                Padding="10,0,10,0"
+                Visibility="{Binding HasOpenDocuments, Converter={StaticResource BoolToVis}}">
+            <DockPanel LastChildFill="True">
+                <Button DockPanel.Dock="Right"
+                        Content="+"
+                        Command="{Binding OpenFileCommand}"
+                        ToolTip="Weitere Logdatei in neuem Tab öffnen (Strg+O)"
+                        Style="{StaticResource ToolbarButtonStyle}"
+                        FontWeight="Bold"
+                        FontSize="14"
+                        Padding="9,1"
+                        Margin="6,4,0,4"
+                        VerticalAlignment="Center"/>
+
+                <ListBox x:Name="DocumentTabStrip"
+                         ItemsSource="{Binding Documents}"
+                         SelectedItem="{Binding ActiveDocument, Mode=TwoWay}"
+                         Background="Transparent"
+                         BorderThickness="0"
+                         ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                         ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                         ItemContainerStyle="{StaticResource DocumentTabItemStyle}">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal"/>
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Orientation="Horizontal"
+                                        PreviewMouseDown="TabHeader_PreviewMouseDown"
+                                        ToolTip="{Binding FilePath}">
+                                <StackPanel.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem Header="Tab schließen (Strg+W)"
+                                                  Command="{Binding PlacementTarget.Tag.CloseTabCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                  CommandParameter="{Binding}"/>
+                                        <MenuItem Header="Andere Tabs schließen"
+                                                  Command="{Binding PlacementTarget.Tag.CloseOtherTabsCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                  CommandParameter="{Binding}"/>
+                                        <MenuItem Header="Alle Tabs schließen"
+                                                  Command="{Binding PlacementTarget.Tag.CloseAllTabsCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+                                        <Separator/>
+                                        <MenuItem Header="⚙ Import-Muster ändern…"
+                                                  Command="{Binding PlacementTarget.Tag.ReopenImportDialogCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                  CommandParameter="{Binding}"/>
+                                        <MenuItem Header="📋 Dateipfad kopieren"
+                                                  Command="{Binding PlacementTarget.Tag.CopyTabPathCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                  CommandParameter="{Binding}"/>
+                                    </ContextMenu>
+                                </StackPanel.ContextMenu>
+                                <StackPanel.Tag>
+                                    <Binding Path="DataContext" RelativeSource="{RelativeSource AncestorType=Window}"/>
+                                </StackPanel.Tag>
+
+                                <TextBlock Text="📄" FontSize="11.5" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding TabTitle}"
+                                           MaxWidth="210"
+                                           TextTrimming="CharacterEllipsis"
+                                           VerticalAlignment="Center"
+                                           FontSize="12"/>
+                                <Border Background="{DynamicResource AccentSoftBgBrush}"
+                                        CornerRadius="8"
+                                        Padding="5,1"
+                                        Margin="6,0,5,0"
+                                        VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding TabBadgeText}"
+                                               FontSize="10"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource AccentSoftFgBrush}"/>
+                                </Border>
+                                <Button Content="✕"
+                                        Command="{Binding DataContext.CloseTabCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                        CommandParameter="{Binding}"
+                                        Style="{StaticResource TabCloseButtonStyle}"
+                                        ToolTip="Tab schließen (Strg+W / Mittelklick)"
+                                        VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </Border>
+
+        <!-- ROW 2: MAIN SPLIT WORKSPACE (BOUND TO ACTIVE DOCUMENT) + EMPTY STATE -->
+        <Grid Grid.Row="2" Margin="10,10,10,6">
+            <!-- Active Document Workspace -->
+            <Grid DataContext="{Binding ActiveDocument}"
+                  Visibility="{Binding DataContext.HasOpenDocuments, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="2.2*" MinHeight="180"/>
+                    <RowDefinition Height="8"/>
+                    <RowDefinition Height="*" MinHeight="140"/>
+                </Grid.RowDefinitions>
+
+                <!-- Top: Log Entries DataGrid -->
+                <Border Grid.Row="0"
+                        Background="{DynamicResource SurfaceBrush}"
+                        BorderBrush="{DynamicResource BorderBrushLight}"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        ClipToBounds="True">
+                    <DataGrid x:Name="LogDataGrid"
+                              ItemsSource="{Binding FilteredEntriesView}"
+                              SelectedItem="{Binding SelectedEntry, Mode=TwoWay}"
+                              AutoGenerateColumns="False"
+                              IsReadOnly="True"
+                              SelectionMode="Extended"
+                              SelectionUnit="FullRow"
+                              SelectionChanged="LogDataGrid_SelectionChanged"
+                              CanUserAddRows="False"
+                              CanUserDeleteRows="False"
+                              CanUserResizeRows="False"
+                              CanUserSortColumns="True"
+                              EnableRowVirtualization="True"
+                              EnableColumnVirtualization="True"
+                              VirtualizingPanel.IsVirtualizing="True"
+                              VirtualizingPanel.VirtualizationMode="Recycling"
+                              HeadersVisibility="Column"
+                              RowHeaderWidth="0"
+                              GridLinesVisibility="Horizontal"
+                              HorizontalGridLinesBrush="{DynamicResource GridLineBrush}"
+                              BorderThickness="0"
+                              Background="{DynamicResource SurfaceBrush}"
+                              ColumnHeaderStyle="{StaticResource ModernColumnHeaderStyle}"
+                              CellStyle="{StaticResource ModernDataGridCellStyle}"
+                              ContextMenuOpening="LogDataGrid_ContextMenuOpening">
+
+                        <DataGrid.CommandBindings>
+                            <CommandBinding Command="ApplicationCommands.Copy"
+                                            Executed="LogDataGrid_CopyExecuted"
+                                            CanExecute="LogDataGrid_CopyCanExecute"/>
+                        </DataGrid.CommandBindings>
+
+                        <DataGrid.ContextMenu>
+                            <ContextMenu/>
+                        </DataGrid.ContextMenu>
+
+                        <DataGrid.RowStyle>
+                            <Style TargetType="DataGridRow">
+                                <Setter Property="MinHeight" Value="27"/>
+                                <Setter Property="FontSize" Value="12"/>
+                                <Setter Property="BorderBrush" Value="Transparent"/>
+                                <Setter Property="BorderThickness" Value="4,0,0,0"/>
+                                <Setter Property="Foreground" Value="{Binding HighlightForegroundHex, Converter={StaticResource RowFgConverter}}"/>
+                                <Setter Property="Background">
+                                    <Setter.Value>
+                                        <MultiBinding Converter="{StaticResource RowBgMultiConverter}">
+                                            <Binding Path="HighlightBackgroundHex"/>
+                                            <Binding Path="IsActiveSearchMatch"/>
+                                            <Binding Path="IsSearchMatch"/>
+                                            <Binding Path="Level"/>
+                                        </MultiBinding>
+                                    </Setter.Value>
+                                </Setter>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsBookmarked}" Value="True">
+                                        <Setter Property="BorderBrush" Value="#F59E0B"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsActiveSearchMatch}" Value="True">
+                                        <Setter Property="BorderBrush" Value="#D97706"/>
+                                    </DataTrigger>
+                                    <Trigger Property="IsSelected" Value="True">
+                                        <Setter Property="BorderBrush" Value="{DynamicResource SelectedRowBorderBrush}"/>
+                                        <Setter Property="Background" Value="{DynamicResource SelectedRowBgBrush}"/>
+                                        <Setter Property="Foreground" Value="{DynamicResource SelectedRowFgBrush}"/>
+                                        <Setter Property="FontWeight" Value="Medium"/>
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </DataGrid.RowStyle>
+
+                        <DataGrid.Columns>
+                            <!-- 1. Bookmark Gutter Column -->
+                            <DataGridTemplateColumn Width="36" CanUserResize="False" SortMemberPath="IsBookmarked">
+                                <DataGridTemplateColumn.HeaderTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="★"
+                                                   HorizontalAlignment="Center"
+                                                   Foreground="#F59E0B"
+                                                   ToolTip="Bookmark setzen / sortieren"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.HeaderTemplate>
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Button Command="{Binding DataContext.ToggleBookmarkCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                CommandParameter="{Binding}"
+                                                Style="{StaticResource BookmarkRowButtonStyle}"
+                                                ToolTip="Bookmark setzen / entfernen (Strg+B)">
+                                            <TextBlock FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Text" Value="☆"/>
+                                                        <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsBookmarked}" Value="True">
+                                                                <Setter Property="Text" Value="★"/>
+                                                                <Setter Property="Foreground" Value="#F59E0B"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </Button>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+
+                            <!-- 2. Line Number -->
+                            <DataGridTextColumn Binding="{Binding LineNumber}" Width="66" SortMemberPath="LineNumber">
+                                <DataGridTextColumn.HeaderTemplate>
+                                    <DataTemplate>
+                                        <StackPanel>
+                                            <TextBlock Text="Zeile #" Margin="0,0,0,4"/>
+                                            <TextBox Text="{Binding DataContext.LineFilterText, RelativeSource={RelativeSource AncestorType=DataGrid}, UpdateSourceTrigger=PropertyChanged}"
+                                                     Tag="Filter…"
+                                                     Style="{StaticResource FilterTextBoxStyle}"
+                                                     PreviewMouseLeftButtonDown="FilterControl_PreviewMouseDown"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTextColumn.HeaderTemplate>
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="FontFamily" Value="Cascadia Mono, Consolas"/>
+                                        <Setter Property="Opacity" Value="0.75"/>
+                                        <Setter Property="HorizontalAlignment" Value="Right"/>
+                                        <Setter Property="Padding" Value="0,0,6,0"/>
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+
+                            <!-- 3. Timestamp (Text Filter + Date/Time Range Picker Popup) -->
+                            <DataGridTextColumn Binding="{Binding TimestampText}" Width="215" SortMemberPath="TimestampText">
+                                <DataGridTextColumn.HeaderTemplate>
+                                    <DataTemplate>
+                                        <StackPanel>
+                                            <DockPanel Margin="0,0,0,4">
+                                                <TextBlock Text="Zeitstempel" VerticalAlignment="Center"/>
+                                                <TextBlock Text="{Binding DataContext.TimestampRangeSummary, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                           FontSize="10"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource AccentBrush}"
+                                                           HorizontalAlignment="Right"
+                                                           VerticalAlignment="Center"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           Margin="6,0,0,0"
+                                                           Visibility="{Binding DataContext.HasActiveTimestampRange, RelativeSource={RelativeSource AncestorType=DataGrid}, Converter={StaticResource BoolToVis}}"/>
+                                            </DockPanel>
+                                            <Grid PreviewMouseLeftButtonDown="FilterControl_PreviewMouseDown">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBox Grid.Column="0"
+                                                         Text="{Binding DataContext.TimestampFilterText, RelativeSource={RelativeSource AncestorType=DataGrid}, UpdateSourceTrigger=PropertyChanged}"
+                                                         Tag="Text / Zeit…"
+                                                         Style="{StaticResource FilterTextBoxStyle}"
+                                                         Margin="0,0,3,0"/>
+                                                <ToggleButton x:Name="TimestampRangeToggle"
+                                                              Grid.Column="1"
+                                                              Content="📅"
+                                                              ToolTip="Zeitraum-Filter (Von / Bis inkl. Datum &amp; Uhrzeit)"
+                                                              Padding="6,2"
+                                                              FontSize="11.5">
+                                                    <ToggleButton.Style>
+                                                        <Style TargetType="ToggleButton" BasedOn="{StaticResource ToolbarToggleButtonStyle}">
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding DataContext.HasActiveTimestampRange, RelativeSource={RelativeSource AncestorType=DataGrid}}" Value="True">
+                                                                    <Setter Property="Background" Value="{DynamicResource AccentSoftBgBrush}"/>
+                                                                    <Setter Property="BorderBrush" Value="{DynamicResource AccentSoftBorderBrush}"/>
+                                                                    <Setter Property="Foreground" Value="{DynamicResource AccentSoftFgBrush}"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </ToggleButton.Style>
+                                                </ToggleButton>
+
+                                                <Popup IsOpen="{Binding IsChecked, ElementName=TimestampRangeToggle, Mode=TwoWay}"
+                                                       PlacementTarget="{Binding ElementName=TimestampRangeToggle}"
+                                                       Placement="Bottom"
+                                                       StaysOpen="True"
+                                                       AllowsTransparency="True">
+                                                    <Border Background="{DynamicResource PopupBgBrush}"
+                                                            BorderBrush="{DynamicResource BorderBrushLight}"
+                                                            BorderThickness="1"
+                                                            CornerRadius="8"
+                                                            Padding="12"
+                                                            Width="320">
+                                                        <Border.Effect>
+                                                            <DropShadowEffect BlurRadius="14" ShadowDepth="3" Opacity="0.25"/>
+                                                        </Border.Effect>
+                                                        <StackPanel>
+                                                            <DockPanel Margin="0,0,0,8">
+                                                                <TextBlock Text="Zeitraum-Filter (Von / Bis)"
+                                                                           FontWeight="SemiBold"
+                                                                           FontSize="12.5"
+                                                                           Foreground="{DynamicResource TextPrimaryBrush}"
+                                                                           VerticalAlignment="Center"/>
+                                                                <Button Content="✕"
+                                                                        Click="CloseTimestampPopup_Click"
+                                                                        Tag="{Binding ElementName=TimestampRangeToggle}"
+                                                                        Style="{StaticResource ToolbarButtonStyle}"
+                                                                        Padding="6,1"
+                                                                        FontSize="11"
+                                                                        HorizontalAlignment="Right"/>
+                                                            </DockPanel>
+
+                                                            <!-- Startzeitpunkt (Von) -->
+                                                            <DockPanel Margin="0,0,0,3">
+                                                                <TextBlock Text="Von (Startzeitpunkt):"
+                                                                           FontSize="11.5"
+                                                                           FontWeight="SemiBold"
+                                                                           Foreground="{DynamicResource TextSecondaryBrush}"
+                                                                           VerticalAlignment="Center"/>
+                                                                <Button Content="Aus akt. Zeile"
+                                                                        Command="{Binding DataContext.SetTimestampFromSelectedCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                                        Style="{StaticResource ToolbarButtonStyle}"
+                                                                        Padding="6,1"
+                                                                        FontSize="10.5"
+                                                                        HorizontalAlignment="Right"/>
+                                                            </DockPanel>
+                                                            <Grid Margin="0,0,0,10">
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="1.35*"/>
+                                                                    <ColumnDefinition Width="6"/>
+                                                                    <ColumnDefinition Width="*"/>
+                                                                </Grid.ColumnDefinitions>
+                                                                <DatePicker Grid.Column="0"
+                                                                            SelectedDate="{Binding DataContext.TimestampFromDate, RelativeSource={RelativeSource AncestorType=DataGrid}, Mode=TwoWay}"
+                                                                            FontSize="11.5"/>
+                                                                <TextBox Grid.Column="2"
+                                                                         Text="{Binding DataContext.TimestampFromTime, RelativeSource={RelativeSource AncestorType=DataGrid}, UpdateSourceTrigger=PropertyChanged}"
+                                                                         Tag="00:00:00"
+                                                                         ToolTip="Uhrzeit (HH:mm oder HH:mm:ss)"
+                                                                         Style="{StaticResource FilterTextBoxStyle}"
+                                                                         FontFamily="Cascadia Mono, Consolas"/>
+                                                            </Grid>
+
+                                                            <!-- Endzeitpunkt (Bis) -->
+                                                            <DockPanel Margin="0,0,0,3">
+                                                                <TextBlock Text="Bis (Endzeitpunkt):"
+                                                                           FontSize="11.5"
+                                                                           FontWeight="SemiBold"
+                                                                           Foreground="{DynamicResource TextSecondaryBrush}"
+                                                                           VerticalAlignment="Center"/>
+                                                                <Button Content="Aus akt. Zeile"
+                                                                        Command="{Binding DataContext.SetTimestampToSelectedCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                                        Style="{StaticResource ToolbarButtonStyle}"
+                                                                        Padding="6,1"
+                                                                        FontSize="10.5"
+                                                                        HorizontalAlignment="Right"/>
+                                                            </DockPanel>
+                                                            <Grid Margin="0,0,0,8">
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="1.35*"/>
+                                                                    <ColumnDefinition Width="6"/>
+                                                                    <ColumnDefinition Width="*"/>
+                                                                </Grid.ColumnDefinitions>
+                                                                <DatePicker Grid.Column="0"
+                                                                            SelectedDate="{Binding DataContext.TimestampToDate, RelativeSource={RelativeSource AncestorType=DataGrid}, Mode=TwoWay}"
+                                                                            FontSize="11.5"/>
+                                                                <TextBox Grid.Column="2"
+                                                                         Text="{Binding DataContext.TimestampToTime, RelativeSource={RelativeSource AncestorType=DataGrid}, UpdateSourceTrigger=PropertyChanged}"
+                                                                         Tag="23:59:59"
+                                                                         ToolTip="Uhrzeit (HH:mm oder HH:mm:ss)"
+                                                                         Style="{StaticResource FilterTextBoxStyle}"
+                                                                         FontFamily="Cascadia Mono, Consolas"/>
+                                                            </Grid>
+
+                                                            <TextBlock Text="{Binding DataContext.TimestampRangeValidationError, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                                       Foreground="{DynamicResource DangerSoftFgBrush}"
+                                                                       FontSize="11"
+                                                                       TextWrapping="Wrap"
+                                                                       Margin="0,0,0,6"
+                                                                       Visibility="{Binding DataContext.TimestampRangeValidationError, RelativeSource={RelativeSource AncestorType=DataGrid}, Converter={StaticResource StringNotEmptyToVis}}"/>
+
+                                                            <TextBlock Text="Funktioniert auch mit nur einem Feld (ab „Von“ oder bis „Bis“)."
+                                                                       FontSize="10.5"
+                                                                       Foreground="{DynamicResource TextMutedBrush}"
+                                                                       TextWrapping="Wrap"
+                                                                       Margin="0,0,0,10"/>
+
+                                                            <DockPanel>
+                                                                <Button Content="Zurücksetzen"
+                                                                        Command="{Binding DataContext.ClearTimestampRangeCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                                        Style="{StaticResource ToolbarButtonStyle}"
+                                                                        Padding="10,4"
+                                                                        FontSize="11.5"/>
+                                                                <Button Content="Fertig"
+                                                                        Click="CloseTimestampPopup_Click"
+                                                                        Tag="{Binding ElementName=TimestampRangeToggle}"
+                                                                        Style="{StaticResource PrimaryButtonStyle}"
+                                                                        Padding="12,4"
+                                                                        FontSize="11.5"
+                                                                        HorizontalAlignment="Right"/>
+                                                            </DockPanel>
+                                                        </StackPanel>
+                                                    </Border>
+                                                </Popup>
+                                            </Grid>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTextColumn.HeaderTemplate>
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="FontFamily" Value="Cascadia Mono, Consolas"/>
+                                        <Setter Property="FontSize" Value="11.5"/>
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+
+                            <!-- 4. Level / Status -->
+                            <DataGridTemplateColumn Width="118" SortMemberPath="Level">
+                                <DataGridTemplateColumn.HeaderTemplate>
+                                    <DataTemplate>
+                                        <StackPanel>
+                                            <TextBlock Text="Level / Status" Margin="0,0,0,4"/>
+                                            <Grid PreviewMouseLeftButtonDown="FilterControl_PreviewMouseDown">
+                                                <ToggleButton x:Name="LevelDropToggle"
+                                                              Style="{StaticResource ToolbarToggleButtonStyle}"
+                                                              Padding="6,3"
+                                                              FontSize="11"
+                                                              HorizontalContentAlignment="Stretch">
+                                                    <DockPanel>
+                                                        <TextBlock Text="▾" DockPanel.Dock="Right" Margin="4,0,0,0"/>
+                                                        <TextBlock Text="{Binding DataContext.LevelFilterSummary, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                                   TextTrimming="CharacterEllipsis"/>
+                                                    </DockPanel>
+                                                </ToggleButton>
+                                                <Popup IsOpen="{Binding IsChecked, ElementName=LevelDropToggle}"
+                                                       PlacementTarget="{Binding ElementName=LevelDropToggle}"
+                                                       Placement="Bottom"
+                                                       StaysOpen="False"
+                                                       AllowsTransparency="True">
+                                                    <Border Background="{DynamicResource PopupBgBrush}"
+                                                            BorderBrush="{DynamicResource BorderBrushLight}"
+                                                            BorderThickness="1"
+                                                            CornerRadius="6"
+                                                            Padding="8"
+                                                            MinWidth="165">
+                                                        <Border.Effect>
+                                                            <DropShadowEffect BlurRadius="10" ShadowDepth="2" Opacity="0.22"/>
+                                                        </Border.Effect>
+                                                        <StackPanel>
+                                                            <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                                                <Button Content="Alle"
+                                                                        Command="{Binding DataContext.SelectAllLevelsCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                                        Style="{StaticResource ToolbarButtonStyle}"
+                                                                        Padding="7,2"
+                                                                        FontSize="11"
+                                                                        Margin="0,0,4,0"/>
+                                                                <Button Content="Keine"
+                                                                        Command="{Binding DataContext.ClearAllLevelsCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                                        Style="{StaticResource ToolbarButtonStyle}"
+                                                                        Padding="7,2"
+                                                                        FontSize="11"/>
+                                                            </StackPanel>
+                                                            <ItemsControl ItemsSource="{Binding DataContext.LevelFilterOptions, RelativeSource={RelativeSource AncestorType=DataGrid}}">
+                                                                <ItemsControl.ItemTemplate>
+                                                                    <DataTemplate>
+                                                                        <CheckBox Content="{Binding DisplayName}"
+                                                                                  IsChecked="{Binding IsSelected}"
+                                                                                  Margin="2,3"
+                                                                                  FontSize="12"
+                                                                                  FontWeight="Normal"/>
+                                                                    </DataTemplate>
+                                                                </ItemsControl.ItemTemplate>
+                                                            </ItemsControl>
+                                                        </StackPanel>
+                                                    </Border>
+                                                </Popup>
+                                            </Grid>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.HeaderTemplate>
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Border Background="{Binding Level, Converter={StaticResource LevelToBrush}, ConverterParameter=BadgeBg}"
+                                                CornerRadius="10"
+                                                Padding="8,2"
+                                                HorizontalAlignment="Left"
+                                                VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding LevelText}"
+                                                       Foreground="{Binding Level, Converter={StaticResource LevelToBrush}, ConverterParameter=BadgeFg}"
+                                                       FontWeight="Bold"
+                                                       FontSize="10.5"/>
+                                        </Border>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+
+                            <!-- 5. Logger / Source -->
+                            <DataGridTextColumn Binding="{Binding Logger}" Width="225" SortMemberPath="Logger">
+                                <DataGridTextColumn.HeaderTemplate>
+                                    <DataTemplate>
+                                        <StackPanel>
+                                            <TextBlock Text="Logger / Quelle" Margin="0,0,0,4"/>
+                                            <Grid PreviewMouseLeftButtonDown="FilterControl_PreviewMouseDown">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBox Grid.Column="0"
+                                                         Text="{Binding DataContext.LoggerFilterText, RelativeSource={RelativeSource AncestorType=DataGrid}, UpdateSourceTrigger=PropertyChanged}"
+                                                         Tag="Logger filtern…"
+                                                         Style="{StaticResource FilterTextBoxStyle}"
+                                                         Margin="0,0,3,0"/>
+                                                <ToggleButton x:Name="LoggerDropToggle"
+                                                              Grid.Column="1"
+                                                              Content="▾"
+                                                              ToolTip="Logger per Mehrfachauswahl filtern"
+                                                              Style="{StaticResource ToolbarToggleButtonStyle}"
+                                                              Padding="6,2"
+                                                              FontSize="11"/>
+                                                <Popup IsOpen="{Binding IsChecked, ElementName=LoggerDropToggle}"
+                                                       PlacementTarget="{Binding ElementName=LoggerDropToggle}"
+                                                       Placement="Bottom"
+                                                       StaysOpen="False"
+                                                       AllowsTransparency="True">
+                                                    <Border Background="{DynamicResource PopupBgBrush}"
+                                                            BorderBrush="{DynamicResource BorderBrushLight}"
+                                                            BorderThickness="1"
+                                                            CornerRadius="6"
+                                                            Padding="8"
+                                                            Width="290"
+                                                            MaxHeight="320">
+                                                        <Border.Effect>
+                                                            <DropShadowEffect BlurRadius="10" ShadowDepth="2" Opacity="0.22"/>
+                                                        </Border.Effect>
+                                                        <Grid>
+                                                            <Grid.RowDefinitions>
+                                                                <RowDefinition Height="Auto"/>
+                                                                <RowDefinition Height="*"/>
+                                                            </Grid.RowDefinitions>
+                                                            <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,6">
+                                                                <Button Content="Alle"
+                                                                        Command="{Binding DataContext.SelectAllLoggersCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                                        Style="{StaticResource ToolbarButtonStyle}"
+                                                                        Padding="7,2"
+                                                                        FontSize="11"
+                                                                        Margin="0,0,4,0"/>
+                                                                <Button Content="Keine"
+                                                                        Command="{Binding DataContext.ClearAllLoggersCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                                        Style="{StaticResource ToolbarButtonStyle}"
+                                                                        Padding="7,2"
+                                                                        FontSize="11"/>
+                                                            </StackPanel>
+                                                            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" MaxHeight="240">
+                                                                <ItemsControl ItemsSource="{Binding DataContext.LoggerFilterOptions, RelativeSource={RelativeSource AncestorType=DataGrid}}">
+                                                                    <ItemsControl.ItemTemplate>
+                                                                        <DataTemplate>
+                                                                            <CheckBox Content="{Binding LabelWithCount}"
+                                                                                      IsChecked="{Binding IsSelected}"
+                                                                                      Margin="2,3"
+                                                                                      FontSize="11.5"
+                                                                                      FontWeight="Normal"/>
+                                                                        </DataTemplate>
+                                                                    </ItemsControl.ItemTemplate>
+                                                                </ItemsControl>
+                                                            </ScrollViewer>
+                                                        </Grid>
+                                                    </Border>
+                                                </Popup>
+                                            </Grid>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTextColumn.HeaderTemplate>
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                        <Setter Property="ToolTip" Value="{Binding Logger}"/>
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+
+                            <!-- 6. Message -->
+                            <DataGridTextColumn Binding="{Binding Message}" Width="2*" SortMemberPath="Message">
+                                <DataGridTextColumn.HeaderTemplate>
+                                    <DataTemplate>
+                                        <StackPanel>
+                                            <TextBlock Text="Nachricht" Margin="0,0,0,4"/>
+                                            <TextBox Text="{Binding DataContext.MessageFilterText, RelativeSource={RelativeSource AncestorType=DataGrid}, UpdateSourceTrigger=PropertyChanged}"
+                                                     Tag="Nachricht filtern…"
+                                                     Style="{StaticResource FilterTextBoxStyle}"
+                                                     PreviewMouseLeftButtonDown="FilterControl_PreviewMouseDown"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTextColumn.HeaderTemplate>
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                        <Setter Property="ToolTip" Value="{Binding Message}"/>
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+
+                            <!-- 7. System Message / Exception Details Preview -->
+                            <DataGridTextColumn Binding="{Binding DetailsPreview}" Width="*" SortMemberPath="DetailsPreview">
+                                <DataGridTextColumn.HeaderTemplate>
+                                    <DataTemplate>
+                                        <StackPanel>
+                                            <TextBlock Text="Systemmeldung / Exception" Margin="0,0,0,4"/>
+                                            <TextBox Text="{Binding DataContext.DetailsFilterText, RelativeSource={RelativeSource AncestorType=DataGrid}, UpdateSourceTrigger=PropertyChanged}"
+                                                     Tag="Systemmeldung / Stacktrace filtern…"
+                                                     Style="{StaticResource FilterTextBoxStyle}"
+                                                     PreviewMouseLeftButtonDown="FilterControl_PreviewMouseDown"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTextColumn.HeaderTemplate>
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                        <Setter Property="FontFamily" Value="Cascadia Mono, Consolas"/>
+                                        <Setter Property="FontSize" Value="11"/>
+                                        <Setter Property="Opacity" Value="0.8"/>
+                                        <Setter Property="ToolTip" Value="{Binding DetailsPreview}"/>
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Border>
+
+                <!-- Horizontal GridSplitter -->
+                <GridSplitter Grid.Row="1"
+                              Height="8"
+                              HorizontalAlignment="Stretch"
+                              VerticalAlignment="Center"
+                              Background="Transparent"
+                              ShowsPreview="True"
+                              Cursor="SizeNS">
+                    <GridSplitter.Template>
+                        <ControlTemplate TargetType="GridSplitter">
+                            <Border Background="Transparent">
+                                <Border Width="48" Height="4" CornerRadius="2" Background="{DynamicResource BorderBrushLight}" VerticalAlignment="Center"/>
+                            </Border>
+                        </ControlTemplate>
+                    </GridSplitter.Template>
+                </GridSplitter>
+
+                <!-- Bottom: Large Read-Only System Message Detail Pane -->
+                <Border Grid.Row="2"
+                        Background="{DynamicResource SurfaceBrush}"
+                        BorderBrush="{DynamicResource BorderBrushLight}"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        ClipToBounds="True">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+
+                        <!-- Detail Header Bar -->
+                        <Border Grid.Row="0"
+                                Background="{DynamicResource SurfaceAltBrush}"
+                                BorderBrush="{DynamicResource SubtleBorderBrush}"
+                                BorderThickness="0,0,0,1"
+                                Padding="10,6">
+                            <DockPanel>
+                                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                                    <ToggleButton Content="Zeilenumbruch"
+                                                  IsChecked="{Binding DetailWordWrap}"
+                                                  Style="{StaticResource ToolbarToggleButtonStyle}"
+                                                  Padding="8,3"
+                                                  FontSize="11.5"
+                                                  Margin="0,0,6,0"/>
+                                    <ToggleButton Content="Rohdaten"
+                                                  IsChecked="{Binding ShowRawInDetail}"
+                                                  ToolTip="Zwischen aufbereiteter Systemmeldung und unveränderten Rohzeilen umschalten"
+                                                  Style="{StaticResource ToolbarToggleButtonStyle}"
+                                                  Padding="8,3"
+                                                  FontSize="11.5"
+                                                  Margin="0,0,6,0"/>
+                                    <Button Content="{Binding CopyFeedbackText}"
+                                            Command="{Binding CopyDetailCommand}"
+                                            Style="{StaticResource ToolbarButtonStyle}"
+                                            Padding="10,3"
+                                            FontSize="11.5"/>
+                                </StackPanel>
+
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="Systemmeldung"
+                                               FontWeight="SemiBold"
+                                               FontSize="12.5"
+                                               Foreground="{DynamicResource TextPrimaryBrush}"
+                                               VerticalAlignment="Center"
+                                               Margin="0,0,10,0"/>
+
+                                    <Border Background="{Binding SelectedEntry.Level, Converter={StaticResource LevelToBrush}, ConverterParameter=BadgeBg}"
+                                            CornerRadius="9"
+                                            Padding="8,1.5"
+                                            Margin="0,0,8,0"
+                                            VerticalAlignment="Center"
+                                            Visibility="{Binding HasSelectedEntry, Converter={StaticResource BoolToVis}}">
+                                        <TextBlock Text="{Binding SelectedEntry.LevelText}"
+                                                   Foreground="{Binding SelectedEntry.Level, Converter={StaticResource LevelToBrush}, ConverterParameter=BadgeFg}"
+                                                   FontWeight="Bold"
+                                                   FontSize="10.5"/>
+                                    </Border>
+
+                                    <TextBlock Text="{Binding SelectedEntryHeaderSummary}"
+                                               FontSize="11.5"
+                                               Foreground="{DynamicResource TextSecondaryBrush}"
+                                               TextTrimming="CharacterEllipsis"
+                                               VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+
+                        <!-- Monospace System Message TextBox -->
+                        <TextBox x:Name="DetailTextBox"
+                                 Grid.Row="1"
+                                 Text="{Binding DetailText, Mode=OneWay}"
+                                 IsReadOnly="True"
+                                 BorderThickness="0"
+                                 Padding="12,10"
+                                 Background="{DynamicResource DetailBgBrush}"
+                                 Foreground="{DynamicResource TextPrimaryBrush}"
+                                 FontFamily="Cascadia Mono, Consolas, Courier New"
+                                 FontSize="12.5"
+                                 TextWrapping="{Binding DetailWordWrap, Converter={StaticResource BoolToWrap}}"
+                                 VerticalScrollBarVisibility="Auto"
+                                 HorizontalScrollBarVisibility="Auto"
+                                 ContextMenuOpening="DetailTextBox_ContextMenuOpening">
+                            <TextBox.ContextMenu>
+                                <ContextMenu/>
+                            </TextBox.ContextMenu>
+                        </TextBox>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <!-- Empty State Overlay (when no tabs are open) -->
+            <Border Background="{DynamicResource SurfaceBrush}"
+                    BorderBrush="{DynamicResource BorderBrushLight}"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Visibility="{Binding HasOpenDocuments, Converter={StaticResource InverseBoolToVis}}">
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="520">
+                    <TextBlock Text="📄" FontSize="46" HorizontalAlignment="Center" Margin="0,0,0,8"/>
+                    <TextBlock Text="Willkommen im RX Log Viewer"
+                               FontSize="20"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextPrimaryBrush}"
+                               HorizontalAlignment="Center"/>
+                    <TextBlock Text="Ziehen Sie eine oder mehrere NLog-Logdateien einfach per Drag &amp; Drop in den Editor — sie werden direkt in eigenen Tabs mit Ihrer Standard-Konfiguration geöffnet."
+                               FontSize="13"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
+                               TextAlignment="Center"
+                               TextWrapping="Wrap"
+                               Margin="0,8,0,12"/>
+                    <TextBlock FontSize="11.5"
+                               Foreground="{DynamicResource TextMutedBrush}"
+                               HorizontalAlignment="Center"
+                               Margin="0,0,0,18">
+                        <Run Text="Aktive Standard-Konfiguration: "/>
+                        <Run Text="{Binding DefaultProfileName, Mode=OneWay}" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"/>
+                    </TextBlock>
+                    <Button Content="📂 NLog-Datei(en) öffnen…"
+                            Command="{Binding OpenFileCommand}"
+                            Style="{StaticResource PrimaryButtonStyle}"
+                            HorizontalAlignment="Center"
+                            Padding="18,9"/>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- ROW 3: STATUS BAR -->
+        <Border Grid.Row="3"
+                Background="{DynamicResource SurfaceBrush}"
+                BorderBrush="{DynamicResource SubtleBorderBrush}"
+                BorderThickness="0,1,0,0"
+                Padding="12,5">
+            <Grid>
+                <!-- Status when a document tab is active -->
+                <Grid DataContext="{Binding ActiveDocument}"
+                      Visibility="{Binding DataContext.HasOpenDocuments, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,12,0">
+                            <Run Text="Gesamt: "/>
+                            <Run Text="{Binding TotalEntriesCount, Mode=OneWay, StringFormat='N0'}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                        </TextBlock>
+                        <TextBlock FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,14,0">
+                            <Run Text="Gefiltert: "/>
+                            <Run Text="{Binding FilteredEntriesCount, Mode=OneWay, StringFormat='N0'}" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"/>
+                        </TextBlock>
+                    </StackPanel>
+
+                    <TextBlock Grid.Column="1"
+                               FontSize="11.5"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
+                               VerticalAlignment="Center"
+                               MaxWidth="320"
+                               TextTrimming="CharacterEllipsis"
+                               ToolTip="{Binding ActivePatternDisplay}"
+                               Margin="0,0,14,0">
+                        <Run Text="Muster: "/>
+                        <Run Text="{Binding ActivePatternDisplay, Mode=OneWay}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                    </TextBlock>
+
+                    <TextBlock Grid.Column="2"
+                               FontSize="11.5"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
+                               VerticalAlignment="Center"
+                               MaxWidth="320"
+                               TextTrimming="CharacterEllipsis"
+                               ToolTip="{Binding FilePath}"
+                               Margin="0,0,14,0"
+                               Visibility="{Binding FilePath, Converter={StaticResource StringNotEmptyToVis}}">
+                        <Run Text="Datei: "/>
+                        <Run Text="{Binding FilePath, Mode=OneWay}"/>
+                    </TextBlock>
+
+                    <TextBlock Grid.Column="3"
+                               Text="{Binding TransientStatusMessage}"
+                               FontSize="11.5"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
+                               VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis"
+                               HorizontalAlignment="Right"
+                               Margin="0,0,8,0"/>
+
+                    <StackPanel Grid.Column="4"
+                                Orientation="Horizontal"
+                                VerticalAlignment="Center"
+                                Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}}">
+                        <ProgressBar Value="{Binding LoadProgressPercent, Mode=OneWay}"
+                                     Maximum="100"
+                                     Width="130"
+                                     Height="12"
+                                     Margin="0,0,8,0"/>
+                        <TextBlock Text="{Binding LoadProgressText}"
+                                   FontSize="11"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,8,0"/>
+                        <Button Content="Abbrechen"
+                                Command="{Binding CancelLoadCommand}"
+                                Style="{StaticResource ToolbarButtonStyle}"
+                                Padding="6,1"
+                                FontSize="11"/>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Status when no tab is open -->
+                <TextBlock Text="{Binding GlobalStatusMessage}"
+                           FontSize="11.5"
+                           Foreground="{DynamicResource TextSecondaryBrush}"
+                           VerticalAlignment="Center"
+                           Visibility="{Binding HasOpenDocuments, Converter={StaticResource InverseBoolToVis}}"/>
+            </Grid>
+        </Border>
+
+        <!-- DRAG & DROP OVERLAY -->
+        <Border x:Name="DropOverlay"
+                Grid.RowSpan="4"
+                Background="#CC0F172A"
+                Visibility="Collapsed"
+                IsHitTestVisible="False">
+            <Border Background="{DynamicResource SurfaceBrush}"
+                    CornerRadius="12"
+                    Padding="34,26"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    BorderBrush="{DynamicResource AccentBrush}"
+                    BorderThickness="2">
+                <StackPanel HorizontalAlignment="Center">
+                    <TextBlock Text="📂" FontSize="40" HorizontalAlignment="Center"/>
+                    <TextBlock x:Name="DropOverlayTitle"
+                               Text="Logdatei(en) hier ablegen"
+                               FontSize="18"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextPrimaryBrush}"
+                               HorizontalAlignment="Center"
+                               Margin="0,8,0,4"/>
+                    <TextBlock x:Name="DropOverlaySubtitle"
+                               Text="Wird direkt in einem neuen Tab im Editor geöffnet"
+                               FontSize="12.5"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
+                               HorizontalAlignment="Center"/>
+                </StackPanel>
+            </Border>
+        </Border>
+    </Grid>
+</Window>

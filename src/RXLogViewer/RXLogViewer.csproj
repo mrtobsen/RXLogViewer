@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>RXLogViewer</AssemblyName>
+    <RootNamespace>RXLogViewer</RootNamespace>
+    <Version>1.0.0</Version>
+    <Description>RX Log Viewer - Modern NLog Desktop Analyzer</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="..\..\samples\**\*.*">
+      <Link>samples\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+</Project>

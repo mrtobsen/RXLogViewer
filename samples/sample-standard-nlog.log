@@ -1,0 +1,38 @@
+2026-04-12 08:00:01.1042|INFO|RX.Server.Bootstrap|Startup Server - Initializing RX Core Engine v4.2.0
+2026-04-12 08:00:01.2185|DEBUG|RX.Server.Config|Loading configuration from C:\ProgramData\RX\appsettings.production.json
+2026-04-12 08:00:01.3410|TRACE|RX.Server.Config|Resolved 24 configuration keys (Environment=Production, Region=EU-Central)
+2026-04-12 08:00:01.8821|INFO|RX.Database.Pool|Connected to primary PostgreSQL cluster (Host=db-eu-01.internal, PoolSize=50)
+2026-04-12 08:00:02.1040|INFO|RX.Server.Bootstrap|Startup Server - HTTP listener bound to https://0.0.0.0:8443
+2026-04-12 08:00:15.4429|DEBUG|RX.Auth.TokenService|Validating JWT bearer token for subject 'svc-telemetry'
+2026-04-12 08:01:02.9103|WARN|RX.Cache.RedisClient|Cache latency exceeded threshold (245 ms > 100 ms) on shard 'eu-cache-02'
+2026-04-12 08:02:18.5520|ERROR|RX.Orders.PaymentGateway|Payment authorization failed for OrderId=ORD-992841|System.Net.Http.HttpRequestException: Response status code does not indicate success: 503 (Service Unavailable).
+   at System.Net.Http.HttpResponseMessage.EnsureSuccessStatusCode()
+   at RX.Orders.PaymentGateway.AuthorizeAsync(PaymentRequest request, CancellationToken ct) in C:\src\RX\Orders\PaymentGateway.cs:line 148
+   at RX.Orders.OrderProcessor.ProcessAsync(Order order, CancellationToken ct) in C:\src\RX\Orders\OrderProcessor.cs:line 89
+---> System.TimeoutException: Upstream gateway did not respond within 5000 ms.
+   at RX.Orders.GatewayTransport.SendAsync(ReadOnlyMemory`1 payload) in C:\src\RX\Orders\GatewayTransport.cs:line 62
+   --- End of inner exception stack trace ---
+2026-04-12 08:02:18.6104|WARN|RX.Orders.OrderProcessor|Retrying OrderId=ORD-992841 (Attempt 2 of 3) in 2000 ms
+2026-04-12 08:02:21.1190|INFO|RX.Orders.OrderProcessor|OrderId=ORD-992841 authorized successfully on retry attempt 2
+2026-04-12 08:05:44.0031|DEBUG|RX.Scheduler.CleanupJob|Starting periodic cleanup of expired session entries
+2026-04-12 08:05:44.5188|TRACE|RX.Scheduler.CleanupJob|Removed 142 expired sessions in 515 ms
+2026-04-12 08:12:09.7720|ERROR|RX.Database.Pool|Deadlock detected while updating inventory table
+System.Data.SqlClient.SqlException (0x80131904): Transaction (Process ID 74) was deadlocked on lock resources with another process and has been chosen as the deadlock victim.
+   at RX.Database.InventoryRepository.ReserveStockAsync(String sku, Int32 quantity) in C:\src\RX\Database\InventoryRepository.cs:line 214
+   at RX.Orders.FulfillmentService.AllocateAsync(Guid orderId) in C:\src\RX\Orders\FulfillmentService.cs:line 103
+QueryPayload:
+{
+  "sku": "RX-PRO-9000",
+  "quantity": 4,
+  "warehouse": "FRA-01"
+}
+2026-04-12 08:15:00.0012|FATAL|RX.Server.Watchdog|Critical memory pressure detected (WorkingSet=96.4%) - triggering graceful restart
+System.OutOfMemoryException: Insufficient memory to continue the execution of the program.
+   at RX.Analytics.StreamAggregator.ResizeBuffer(Int32 targetCapacity) in C:\src\RX\Analytics\StreamAggregator.cs:line 312
+   at RX.Analytics.StreamAggregator.IngestBatch(ReadOnlySpan`1 records) in C:\src\RX\Analytics\StreamAggregator.cs:line 184
+2026-04-12 08:15:04.2290|INFO|RX.Server.Bootstrap|Startup Server - Recovering after watchdog restart (v4.2.0)
+2026-04-12 08:15:04.8812|DEBUG|RX.Server.Config|Reloaded configuration snapshot successfully
+2026-04-12 08:15:05.3319|INFO|RX.Server.Bootstrap|Startup Server - All health checks passed (Ready)
+2026-04-12 08:16:12.4005|WARN|RX.Auth.TokenService|Clock skew of 4.2s detected for client 'edge-node-07'
+2026-04-12 08:17:45.1098|INFO|RX.Orders.OrderProcessor|Processed batch of 320 orders in 842 ms
+2026-04-12 08:18:02.9901|DEBUG|RX.Cache.RedisClient|Evicted 18 stale keys from shard 'eu-cache-02'

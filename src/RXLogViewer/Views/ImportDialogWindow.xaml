@@ -1,0 +1,456 @@
+<Window x:Class="RXLogViewer.Views.ImportDialogWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="NLog-Datei importieren — Konfigurationen &amp; Live-Vorschau"
+        Width="980"
+        Height="780"
+        MinWidth="800"
+        MinHeight="620"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource AppBgBrush}"
+        Foreground="{DynamicResource TextPrimaryBrush}"
+        FontFamily="Segoe UI">
+
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Header: File Info -->
+        <Border Grid.Row="0"
+                Background="{DynamicResource SurfaceBrush}"
+                BorderBrush="{DynamicResource SubtleBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="14,10"
+                Margin="0,0,0,10">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="{Binding FileName}"
+                               FontSize="16"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextPrimaryBrush}"/>
+                    <TextBlock Text="{Binding FilePath}"
+                               FontSize="11.5"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
+                               TextTrimming="CharacterEllipsis"
+                               ToolTip="{Binding FilePath}"
+                               Margin="0,2,0,0"/>
+                </StackPanel>
+                <Border Grid.Column="1"
+                        Background="{DynamicResource AccentSoftBgBrush}"
+                        BorderBrush="{DynamicResource AccentSoftBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="12"
+                        Padding="10,4"
+                        VerticalAlignment="Center">
+                    <TextBlock Text="{Binding FileSizeDisplay, StringFormat='Dateigröße: {0}'}"
+                               FontSize="11.5"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource AccentSoftFgBrush}"/>
+                </Border>
+            </Grid>
+        </Border>
+
+        <!-- Saved Import Configurations (Profiles + Default Flag) -->
+        <Border Grid.Row="1"
+                Background="{DynamicResource SurfaceBrush}"
+                BorderBrush="{DynamicResource SubtleBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="14,10"
+                Margin="0,0,0,10">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="1.4*"/>
+                    <ColumnDefinition Width="10"/>
+                    <ColumnDefinition Width="1.2*"/>
+                    <ColumnDefinition Width="10"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Row="0" Grid.Column="0">
+                    <TextBlock Text="Gespeicherte Konfiguration (Profil laden)"
+                               FontWeight="SemiBold"
+                               FontSize="11.5"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
+                               Margin="0,0,0,4"/>
+                    <ComboBox ItemsSource="{Binding SavedProfiles}"
+                              SelectedItem="{Binding SelectedSavedProfile}"
+                              DisplayMemberPath="DisplayName"
+                              Padding="8,5"
+                              FontSize="12"/>
+                </StackPanel>
+
+                <StackPanel Grid.Row="0" Grid.Column="2">
+                    <TextBlock Text="Konfigurationsname zum Speichern"
+                               FontWeight="SemiBold"
+                               FontSize="11.5"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
+                               Margin="0,0,0,4"/>
+                    <TextBox Text="{Binding ProfileNameInput, UpdateSourceTrigger=PropertyChanged}"
+                             Padding="8,5"
+                             FontSize="12"/>
+                </StackPanel>
+
+                <StackPanel Grid.Row="0" Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Bottom">
+                    <Button Content="💾 Speichern"
+                            Command="{Binding SaveProfileCommand}"
+                            ToolTip="Aktuelle Muster-Konfiguration unter dem angegebenen Namen speichern"
+                            Style="{StaticResource ToolbarButtonStyle}"
+                            Padding="10,6"
+                            Margin="0,0,6,0"/>
+                    <Button Content="★ Als Standard"
+                            Command="{Binding SetSelectedProfileAsDefaultCommand}"
+                            ToolTip="Gewählte Konfiguration als Default für automatisches Öffnen per Drag &amp; Drop markieren"
+                            Style="{StaticResource ToolbarButtonStyle}"
+                            Padding="10,6"
+                            Margin="0,0,6,0"/>
+                    <Button Content="🗑"
+                            Command="{Binding DeleteProfileCommand}"
+                            ToolTip="Gewählte Konfiguration löschen"
+                            Style="{StaticResource ToolbarButtonStyle}"
+                            Padding="9,6"/>
+                </StackPanel>
+
+                <TextBlock Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="5"
+                           Text="{Binding ProfileFeedbackMessage}"
+                           FontSize="11.5"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource AccentBrush}"
+                           Margin="0,6,0,0"
+                           Visibility="{Binding ProfileFeedbackMessage, Converter={StaticResource StringNotEmptyToVis}}"/>
+            </Grid>
+        </Border>
+
+        <!-- Pattern Configuration -->
+        <Border Grid.Row="2"
+                Background="{DynamicResource SurfaceBrush}"
+                BorderBrush="{DynamicResource SubtleBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="14,12"
+                Margin="0,0,0,10">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="2*"/>
+                    <ColumnDefinition Width="16"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- Preset Selector -->
+                <StackPanel Grid.Row="0" Grid.Column="0">
+                    <TextBlock Text="NLog-Layout / Trennzeichen-Muster"
+                               FontWeight="SemiBold"
+                               FontSize="12"
+                               Foreground="{DynamicResource TextPrimaryBrush}"
+                               Margin="0,0,0,4"/>
+                    <ComboBox ItemsSource="{Binding Presets}"
+                              SelectedItem="{Binding SelectedPreset}"
+                              DisplayMemberPath="DisplayName"
+                              Padding="8,5"
+                              FontSize="12.5"/>
+                </StackPanel>
+
+                <!-- Encoding Selector -->
+                <StackPanel Grid.Row="0" Grid.Column="2">
+                    <TextBlock Text="Zeichenkodierung"
+                               FontWeight="SemiBold"
+                               FontSize="12"
+                               Foreground="{DynamicResource TextPrimaryBrush}"
+                               Margin="0,0,0,4"/>
+                    <ComboBox ItemsSource="{Binding Encodings}"
+                              SelectedItem="{Binding SelectedEncoding}"
+                              Padding="8,5"
+                              FontSize="12.5"/>
+                </StackPanel>
+
+                <!-- Preset Description & Options -->
+                <Grid Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3" Margin="0,8,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="{Binding SelectedPreset.Description}"
+                                   FontSize="11.5"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                   TextWrapping="Wrap"/>
+                        <TextBlock FontSize="11"
+                                   Foreground="{DynamicResource TextMutedBrush}"
+                                   Margin="0,2,0,0"
+                                   TextWrapping="Wrap">
+                            <Run Text="Beispiel: "/>
+                            <Run Text="{Binding SelectedPreset.ExampleHint, Mode=OneWay}" FontFamily="Cascadia Mono, Consolas"/>
+                        </TextBlock>
+                    </StackPanel>
+                    <CheckBox Grid.Column="1"
+                              Content="Leere Zeilen überspringen"
+                              IsChecked="{Binding SkipEmptyLines}"
+                              VerticalAlignment="Center"
+                              Margin="16,0,0,0"
+                              FontSize="12"/>
+                </Grid>
+
+                <!-- Custom Pattern Input -->
+                <StackPanel Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="3"
+                            Margin="0,10,0,0"
+                            Visibility="{Binding IsCustomPatternEnabled, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="{Binding CustomPatternLabel}"
+                               FontWeight="SemiBold"
+                               FontSize="12"
+                               Foreground="{DynamicResource TextPrimaryBrush}"
+                               Margin="0,0,0,4"/>
+                    <TextBox Text="{Binding CustomPattern, UpdateSourceTrigger=PropertyChanged}"
+                             FontFamily="Cascadia Mono, Consolas, Courier New"
+                             FontSize="12"
+                             Padding="8,6"
+                             BorderBrush="{DynamicResource BorderBrushLight}"/>
+                </StackPanel>
+
+                <!-- Generated Regex Preview -->
+                <StackPanel Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="3"
+                            Margin="0,8,0,0"
+                            Visibility="{Binding GeneratedRegexPreview, Converter={StaticResource StringNotEmptyToVis}}">
+                    <TextBlock Text="Aktiver regulärer Ausdruck:"
+                               FontSize="11"
+                               Foreground="{DynamicResource TextMutedBrush}"
+                               Margin="0,0,0,2"/>
+                    <TextBox Text="{Binding GeneratedRegexPreview, Mode=OneWay}"
+                             IsReadOnly="True"
+                             Background="{DynamicResource SurfaceAltBrush}"
+                             BorderBrush="{DynamicResource SubtleBorderBrush}"
+                             Foreground="{DynamicResource TextSecondaryBrush}"
+                             FontFamily="Cascadia Mono, Consolas, Courier New"
+                             FontSize="11"
+                             Padding="6,3"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Live Preview Area -->
+        <Border Grid.Row="3"
+                Background="{DynamicResource SurfaceBrush}"
+                BorderBrush="{DynamicResource SubtleBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="12">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <!-- Status Banner -->
+                <Border Grid.Row="0"
+                        CornerRadius="6"
+                        Padding="10,7"
+                        Margin="0,0,0,10">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Background" Value="{DynamicResource SuccessSoftBgBrush}"/>
+                            <Setter Property="BorderBrush" Value="{DynamicResource SuccessSoftBorderBrush}"/>
+                            <Setter Property="BorderThickness" Value="1"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasValidationError}" Value="True">
+                                    <Setter Property="Background" Value="{DynamicResource DangerSoftBgBrush}"/>
+                                    <Setter Property="BorderBrush" Value="{DynamicResource DangerSoftBorderBrush}"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <TextBlock Text="{Binding StatusMessage}"
+                               FontSize="12"
+                               FontWeight="SemiBold"
+                               TextWrapping="Wrap"
+                               VerticalAlignment="Center">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="{DynamicResource SuccessSoftFgBrush}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasValidationError}" Value="True">
+                                        <Setter Property="Foreground" Value="{DynamicResource DangerSoftFgBrush}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Border>
+
+                <!-- Preview Tabs -->
+                <TabControl Grid.Row="1" BorderBrush="{DynamicResource SubtleBorderBrush}">
+                    <TabItem Header="Live-Vorschau: Erster geparster Log-Eintrag">
+                        <Grid Margin="8">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="2*"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+
+                            <DockPanel Grid.Row="0" Margin="0,0,0,8">
+                                <TextBlock Text="{Binding PreviewEntryNavigationLabel}"
+                                           FontWeight="SemiBold"
+                                           FontSize="12"
+                                           Foreground="{DynamicResource TextPrimaryBrush}"
+                                           VerticalAlignment="Center"/>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <Button Content="◀ Vorheriger"
+                                            Command="{Binding PreviousPreviewEntryCommand}"
+                                            Style="{StaticResource ToolbarButtonStyle}"
+                                            Padding="8,3"
+                                            Margin="0,0,6,0"/>
+                                    <Button Content="Nächster ▶"
+                                            Command="{Binding NextPreviewEntryCommand}"
+                                            Style="{StaticResource ToolbarButtonStyle}"
+                                            Padding="8,3"/>
+                                </StackPanel>
+                            </DockPanel>
+
+                            <DataGrid Grid.Row="1"
+                                      ItemsSource="{Binding FirstEntryFields}"
+                                      AutoGenerateColumns="False"
+                                      IsReadOnly="True"
+                                      HeadersVisibility="Column"
+                                      GridLinesVisibility="Horizontal"
+                                      HorizontalGridLinesBrush="{DynamicResource GridLineBrush}"
+                                      BorderBrush="{DynamicResource SubtleBorderBrush}"
+                                      Background="{DynamicResource SurfaceBrush}"
+                                      RowBackground="{DynamicResource SurfaceBrush}"
+                                      Foreground="{DynamicResource TextPrimaryBrush}"
+                                      ColumnHeaderStyle="{StaticResource ModernColumnHeaderStyle}"
+                                      RowHeaderWidth="0"
+                                      CanUserResizeRows="False">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Erkanntes Feld"
+                                                        Binding="{Binding FieldName}"
+                                                        Width="210"
+                                                        FontWeight="SemiBold"/>
+                                    <DataGridTemplateColumn Header="Geparster Wert" Width="*">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding Value}"
+                                                           TextWrapping="Wrap"
+                                                           FontFamily="Cascadia Mono, Consolas, Courier New"
+                                                           FontSize="11.5"
+                                                           Padding="4,2">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsEmpty}" Value="True">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+                                                                    <Setter Property="FontStyle" Value="Italic"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                </DataGrid.Columns>
+                            </DataGrid>
+
+                            <TextBlock Grid.Row="2"
+                                       Text="Zugehörige Rohzeile(n) dieses Eintrags:"
+                                       FontWeight="SemiBold"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource TextPrimaryBrush}"
+                                       Margin="0,10,0,4"/>
+
+                            <TextBox Grid.Row="3"
+                                     Text="{Binding CurrentRawEntryText, Mode=OneWay}"
+                                     IsReadOnly="True"
+                                     TextWrapping="NoWrap"
+                                     HorizontalScrollBarVisibility="Auto"
+                                     VerticalScrollBarVisibility="Auto"
+                                     Background="{DynamicResource RawCodeBgBrush}"
+                                     Foreground="{DynamicResource RawCodeFgBrush}"
+                                     FontFamily="Cascadia Mono, Consolas, Courier New"
+                                     FontSize="11.5"
+                                     Padding="8,6"
+                                     BorderThickness="0"/>
+                        </Grid>
+                    </TabItem>
+
+                    <TabItem Header="Vorschau-Tabelle (erste Einträge)">
+                        <DataGrid ItemsSource="{Binding PreviewTableEntries}"
+                                  AutoGenerateColumns="False"
+                                  IsReadOnly="True"
+                                  Margin="8"
+                                  GridLinesVisibility="Horizontal"
+                                  HorizontalGridLinesBrush="{DynamicResource GridLineBrush}"
+                                  BorderBrush="{DynamicResource SubtleBorderBrush}"
+                                  Background="{DynamicResource SurfaceBrush}"
+                                  RowBackground="{DynamicResource SurfaceBrush}"
+                                  Foreground="{DynamicResource TextPrimaryBrush}"
+                                  ColumnHeaderStyle="{StaticResource ModernColumnHeaderStyle}"
+                                  RowHeaderWidth="0">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="#" Binding="{Binding LineNumber}" Width="50"/>
+                                <DataGridTextColumn Header="Zeitstempel" Binding="{Binding TimestampText}" Width="165"/>
+                                <DataGridTextColumn Header="Level" Binding="{Binding LevelText}" Width="75"/>
+                                <DataGridTextColumn Header="Logger" Binding="{Binding Logger}" Width="180"/>
+                                <DataGridTextColumn Header="Nachricht" Binding="{Binding Message}" Width="*"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </TabItem>
+
+                    <TabItem Header="Datei-Rohvorschau (erste Zeilen)">
+                        <TextBox Text="{Binding RawSampleSnippet, Mode=OneWay}"
+                                 IsReadOnly="True"
+                                 Margin="8"
+                                 FontFamily="Cascadia Mono, Consolas, Courier New"
+                                 FontSize="11.5"
+                                 Background="{DynamicResource DetailBgBrush}"
+                                 Foreground="{DynamicResource TextPrimaryBrush}"
+                                 HorizontalScrollBarVisibility="Auto"
+                                 VerticalScrollBarVisibility="Auto"
+                                 Padding="8"/>
+                    </TabItem>
+                </TabControl>
+            </Grid>
+        </Border>
+
+        <!-- Footer Buttons -->
+        <Grid Grid.Row="4" Margin="0,12,0,0">
+            <CheckBox Content="Dieses Muster als Standard (Default) für künftige Dateien verwenden"
+                      IsChecked="{Binding SetAsDefaultOnImport}"
+                      FontSize="12"
+                      FontWeight="SemiBold"
+                      VerticalAlignment="Center"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="Abbrechen"
+                        IsCancel="True"
+                        Command="{Binding CancelCommand}"
+                        Style="{StaticResource ToolbarButtonStyle}"
+                        MinWidth="100"
+                        Margin="0,0,8,0"/>
+                <Button Content="Importieren"
+                        IsDefault="True"
+                        Command="{Binding ConfirmImportCommand}"
+                        Style="{StaticResource PrimaryButtonStyle}"
+                        MinWidth="120"/>
+            </StackPanel>
+        </Grid>
+    </Grid>
+</Window>
