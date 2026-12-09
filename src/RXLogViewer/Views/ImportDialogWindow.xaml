@@ -108,13 +108,13 @@
                 <StackPanel Grid.Row="0" Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Bottom">
                     <Button Content="💾 Speichern"
                             Command="{Binding SaveProfileCommand}"
-                            ToolTip="Aktuelle Muster-Konfiguration unter dem angegebenen Namen speichern"
+                            ToolTip="Aktuelle Muster-Konfiguration sofort dauerhaft unter dem angegebenen Profilnamen speichern"
                             Style="{StaticResource ToolbarButtonStyle}"
                             Padding="10,6"
                             Margin="0,0,6,0"/>
                     <Button Content="★ Als Standard"
                             Command="{Binding SetSelectedProfileAsDefaultCommand}"
-                            ToolTip="Gewählte Konfiguration als Default für automatisches Öffnen per Drag &amp; Drop markieren"
+                            ToolTip="Aktuelles Muster unter dem Profilnamen speichern und sofort als ★ Standard (Default) für künftige Dateien setzen"
                             Style="{StaticResource ToolbarButtonStyle}"
                             Padding="10,6"
                             Margin="0,0,6,0"/>

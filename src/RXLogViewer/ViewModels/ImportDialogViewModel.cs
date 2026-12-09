@@ -9,6 +9,7 @@ public sealed class ImportDialogViewModel : ViewModelBase
 {
     private readonly LogFileService _fileService;
     private readonly UserSettings _settings;
+    private readonly Action? _onSettingsChanged;
     private IReadOnlyList<string> _sampleLines = Array.Empty<string>();
     private List<LogEntry> _parsedPreviewEntries = new();
 
@@ -32,13 +33,18 @@ public sealed class ImportDialogViewModel : ViewModelBase
     private string _currentRawEntryText = string.Empty;
     private string _rawSampleSnippet = string.Empty;
 
-    public ImportDialogViewModel(string filePath, UserSettings settings, LogFileService fileService)
+    public ImportDialogViewModel(
+        string filePath,
+        UserSettings settings,
+        LogFileService fileService,
+        Action? onSettingsChanged = null)
     {
         FilePath = filePath;
         FileName = Path.GetFileName(filePath);
         _settings = settings;
         _settings.EnsureDefaultProfiles();
         _fileService = fileService;
+        _onSettingsChanged = onSettingsChanged;
 
         Presets = LogPatternPreset.All;
         Encodings = LogFileService.AvailableEncodings;
@@ -59,7 +65,9 @@ public sealed class ImportDialogViewModel : ViewModelBase
             : initialProfile.CustomPattern;
 
         SaveProfileCommand = new RelayCommand(SaveCurrentProfile, () => !string.IsNullOrWhiteSpace(ProfileNameInput) && !HasValidationError);
-        SetSelectedProfileAsDefaultCommand = new RelayCommand(SetSelectedProfileAsDefault, () => SelectedSavedProfile is not null && !SelectedSavedProfile.IsDefault);
+        SetSelectedProfileAsDefaultCommand = new RelayCommand(
+            SetSelectedProfileAsDefault,
+            () => !HasValidationError && (!string.IsNullOrWhiteSpace(ProfileNameInput) || SelectedSavedProfile is not null));
         DeleteProfileCommand = new RelayCommand(DeleteSelectedProfile, () => SelectedSavedProfile is not null && SavedProfiles.Count > 1);
 
         PreviousPreviewEntryCommand = new RelayCommand(
@@ -123,6 +131,7 @@ public sealed class ImportDialogViewModel : ViewModelBase
             if (SetProperty(ref _profileNameInput, value))
             {
                 SaveProfileCommand.RaiseCanExecuteChanged();
+                SetSelectedProfileAsDefaultCommand.RaiseCanExecuteChanged();
             }
         }
     }
@@ -220,6 +229,7 @@ public sealed class ImportDialogViewModel : ViewModelBase
             {
                 ConfirmImportCommand.RaiseCanExecuteChanged();
                 SaveProfileCommand.RaiseCanExecuteChanged();
+                SetSelectedProfileAsDefaultCommand.RaiseCanExecuteChanged();
             }
         }
     }
@@ -300,47 +310,26 @@ public sealed class ImportDialogViewModel : ViewModelBase
         var name = ProfileNameInput.Trim();
         if (string.IsNullOrWhiteSpace(name)) return;
 
-        var existing = SavedProfiles.FirstOrDefault(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
-        if (existing is not null)
-        {
-            existing.PresetId = SelectedPreset.Id;
-            existing.CustomPattern = SelectedPreset.RequiresCustomPattern ? CustomPattern : string.Empty;
-            existing.EncodingName = SelectedEncoding;
-            existing.SkipEmptyLines = SkipEmptyLines;
-
-            RefreshSavedProfilesList(existing.Id);
-            ProfileFeedbackMessage = $"Konfiguration „{name}“ aktualisiert.";
-        }
-        else
-        {
-            var created = new SavedImportProfile
-            {
-                Name = name,
-                PresetId = SelectedPreset.Id,
-                CustomPattern = SelectedPreset.RequiresCustomPattern ? CustomPattern : string.Empty,
-                EncodingName = SelectedEncoding,
-                SkipEmptyLines = SkipEmptyLines,
-                IsDefault = false
-            };
-
-            SavedProfiles.Add(created);
-            RefreshSavedProfilesList(created.Id);
-            ProfileFeedbackMessage = $"Konfiguration „{name}“ gespeichert.";
-        }
+        var saved = UpsertCurrentProfile(name, makeDefault: false, out var wasUpdated);
+        RefreshSavedProfilesList(saved.Id);
+        PersistProfilesToSettings();
+        ProfileFeedbackMessage = wasUpdated
+            ? $"Konfiguration „{name}“ aktualisiert und gespeichert."
+            : $"Konfiguration „{name}“ dauerhaft gespeichert.";
     }
 
     public void SetSelectedProfileAsDefault()
     {
-        if (SelectedSavedProfile is null) return;
+        var name = string.IsNullOrWhiteSpace(ProfileNameInput)
+            ? SelectedSavedProfile?.Name
+            : ProfileNameInput.Trim();
 
-        var targetId = SelectedSavedProfile.Id;
-        foreach (var p in SavedProfiles)
-        {
-            p.IsDefault = p.Id == targetId;
-        }
+        if (string.IsNullOrWhiteSpace(name)) return;
 
-        RefreshSavedProfilesList(targetId);
-        ProfileFeedbackMessage = $"„{SelectedSavedProfile?.Name}“ ist jetzt Standard (Default) für künftige Dateien.";
+        var saved = UpsertCurrentProfile(name, makeDefault: true, out _);
+        RefreshSavedProfilesList(saved.Id);
+        PersistProfilesToSettings();
+        ProfileFeedbackMessage = $"„{saved.Name}“ gespeichert und als Standard (Default) für künftige Dateien gesetzt.";
     }
 
     public void DeleteSelectedProfile()
@@ -358,6 +347,7 @@ public sealed class ImportDialogViewModel : ViewModelBase
 
         var nextId = SavedProfiles.FirstOrDefault()?.Id ?? Guid.Empty;
         RefreshSavedProfilesList(nextId);
+        PersistProfilesToSettings();
         ProfileFeedbackMessage = $"Konfiguration „{removedName}“ entfernt.";
     }
 
@@ -369,32 +359,71 @@ public sealed class ImportDialogViewModel : ViewModelBase
                 ? SelectedPreset.DisplayName
                 : ProfileNameInput.Trim();
 
-            var existing = SavedProfiles.FirstOrDefault(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
-            if (existing is not null)
+            var saved = UpsertCurrentProfile(name, makeDefault: true, out _);
+            RefreshSavedProfilesList(saved.Id);
+        }
+
+        PersistProfilesToSettings();
+    }
+
+    private SavedImportProfile UpsertCurrentProfile(string name, bool makeDefault, out bool wasUpdated)
+    {
+        var existing = SavedProfiles.FirstOrDefault(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        SavedImportProfile target;
+
+        if (existing is not null)
+        {
+            existing.PresetId = SelectedPreset.Id;
+            existing.CustomPattern = SelectedPreset.RequiresCustomPattern ? CustomPattern : string.Empty;
+            existing.EncodingName = SelectedEncoding;
+            existing.SkipEmptyLines = SkipEmptyLines;
+            target = existing;
+            wasUpdated = true;
+        }
+        else
+        {
+            target = new SavedImportProfile
             {
-                existing.PresetId = SelectedPreset.Id;
-                existing.CustomPattern = SelectedPreset.RequiresCustomPattern ? CustomPattern : string.Empty;
-                existing.EncodingName = SelectedEncoding;
-                existing.SkipEmptyLines = SkipEmptyLines;
-                foreach (var p in SavedProfiles) p.IsDefault = p.Id == existing.Id;
-            }
-            else
+                Name = name,
+                PresetId = SelectedPreset.Id,
+                CustomPattern = SelectedPreset.RequiresCustomPattern ? CustomPattern : string.Empty,
+                EncodingName = SelectedEncoding,
+                SkipEmptyLines = SkipEmptyLines,
+                IsDefault = false
+            };
+            SavedProfiles.Add(target);
+            wasUpdated = false;
+        }
+
+        if (makeDefault)
+        {
+            foreach (var p in SavedProfiles)
             {
-                foreach (var p in SavedProfiles) p.IsDefault = false;
-                SavedProfiles.Add(new SavedImportProfile
-                {
-                    Name = name,
-                    PresetId = SelectedPreset.Id,
-                    CustomPattern = SelectedPreset.RequiresCustomPattern ? CustomPattern : string.Empty,
-                    EncodingName = SelectedEncoding,
-                    SkipEmptyLines = SkipEmptyLines,
-                    IsDefault = true
-                });
+                p.IsDefault = p.Id == target.Id;
             }
         }
 
+        return target;
+    }
+
+    private void PersistProfilesToSettings()
+    {
         _settings.SavedImportProfiles = SavedProfiles.Select(p => p.Clone()).ToList();
         _settings.EnsureDefaultProfiles();
+
+        var defaultProfile = _settings.GetDefaultProfile();
+        _settings.LastPresetId = defaultProfile.PresetId;
+        _settings.LastEncodingName = defaultProfile.EncodingName;
+        if (SelectedPreset.Kind == LogPatternKind.CustomNLogLayout)
+        {
+            _settings.LastCustomNLogLayout = CustomPattern;
+        }
+        else if (SelectedPreset.Kind == LogPatternKind.CustomRegex)
+        {
+            _settings.LastCustomRegex = CustomPattern;
+        }
+
+        _onSettingsChanged?.Invoke();
     }
 
     public ImportConfiguration BuildConfiguration() => new()

@@ -504,4 +504,69 @@ public sealed class LogParserAndFilterTests
             if (File.Exists(tempSettingsPath)) File.Delete(tempSettingsPath);
         }
     }
+
+    [Fact]
+    public async Task CustomRegexProfile_SavedInImportDialog_PersistsImmediately_AppearsInSettings_AndOpensXLogDirectly()
+    {
+        var tempSettingsPath = Path.Combine(Path.GetTempPath(), $"rxlog_xlog_profile_{Guid.NewGuid():N}.json");
+        var tempXlogPath = Path.Combine(Path.GetTempPath(), $"rxlog_sample_{Guid.NewGuid():N}.xlog");
+        try
+        {
+            await File.WriteAllLinesAsync(tempXlogPath, new[]
+            {
+                "[2026-12-09 07:30:01] <ERROR> (XLog.Engine) :: Disk threshold reached",
+                "   Detail: Volume C: 98% full",
+                "[2026-12-09 07:30:05] <INFO> (XLog.Engine) :: Cleanup completed"
+            });
+
+            var settingsService = new SettingsService(tempSettingsPath);
+            var settings = settingsService.Load();
+            var fileService = new LogFileService();
+
+            // 1. User configures a Custom Regex in ImportDialogViewModel, names it, and marks it ★ Als Standard
+            var importVm = new ImportDialogViewModel(
+                tempXlogPath,
+                settings,
+                fileService,
+                onSettingsChanged: () => settingsService.Save(settings));
+
+            await importVm.LoadSampleAsync();
+            importVm.SelectedPreset = LogPatternPreset.FindById("custom-regex");
+            importVm.CustomPattern = @"^\[(?<timestamp>[^\]]+)\]\s+<(?<level>[^>]+)>\s+\((?<logger>[^)]+)\)\s+::\s+(?<message>.*)$";
+            importVm.ProfileNameInput = "Mein XLog Profil";
+
+            Assert.False(importVm.HasValidationError);
+            Assert.Equal(2, importVm.PreviewTableEntries.Count);
+
+            // Click "★ Als Standard" -> must persist immediately to settings.json (even without clicking Import!)
+            Assert.True(importVm.SetSelectedProfileAsDefaultCommand.CanExecute(null));
+            importVm.SetSelectedProfileAsDefaultCommand.Execute(null);
+
+            // 2. Verify a fresh MainViewModel (Settings menu) immediately sees the saved profile as ★ Default
+            var fakeDialogs = new FakeDialogService();
+            var mainVm = new MainViewModel(fileService, settingsService, fakeDialogs);
+
+            Assert.Contains(mainVm.SavedImportProfiles, p => p.Name == "Mein XLog Profil" && p.IsDefault);
+            Assert.Equal("Mein XLog Profil", mainVm.DefaultProfileName);
+
+            // 3. Opening the .xlog file directly (without Import Dialog) uses the saved Custom Regex Default profile
+            Assert.False(mainVm.AlwaysShowImportDialog);
+            await mainVm.OpenFilesAsync(new[] { tempXlogPath }, forceImportDialog: false);
+
+            Assert.Equal(0, fakeDialogs.ImportDialogCallCount);
+            Assert.Single(mainVm.Documents);
+            var doc = mainVm.Documents[0];
+            Assert.Equal(2, doc.TotalEntriesCount);
+            Assert.Equal(LogLevel.Error, doc.FilteredEntries[0].Level);
+            Assert.Equal("XLog.Engine", doc.FilteredEntries[0].Logger);
+            Assert.Equal("Disk threshold reached", doc.FilteredEntries[0].Message);
+            Assert.Contains("Volume C: 98% full", doc.FilteredEntries[0].Details);
+            Assert.Equal(LogLevel.Info, doc.FilteredEntries[1].Level);
+        }
+        finally
+        {
+            if (File.Exists(tempSettingsPath)) File.Delete(tempSettingsPath);
+            if (File.Exists(tempXlogPath)) File.Delete(tempXlogPath);
+        }
+    }
 }

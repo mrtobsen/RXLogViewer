@@ -60,6 +60,13 @@ public sealed class MainViewModel : ViewModelBase
 
         ManageHighlightRulesCommand = new RelayCommand(() => OpenHighlightRulesDialog(null));
         ToggleThemeCommand = new RelayCommand(() => IsDarkMode = !IsDarkMode);
+        SelectDefaultProfileCommand = new RelayCommand(p =>
+        {
+            if (p is SavedImportProfile profile)
+            {
+                SelectedDefaultProfile = profile;
+            }
+        });
     }
 
     public event Action<LogEntry>? ScrollToEntryRequested;
@@ -85,6 +92,7 @@ public sealed class MainViewModel : ViewModelBase
 
     public RelayCommand ManageHighlightRulesCommand { get; }
     public RelayCommand ToggleThemeCommand { get; }
+    public RelayCommand SelectDefaultProfileCommand { get; }
 
     public LogDocumentViewModel? ActiveDocument
     {
@@ -271,6 +279,7 @@ public sealed class MainViewModel : ViewModelBase
             if (forceImportDialog || AlwaysShowImportDialog)
             {
                 config = _dialogService.ShowImportDialog(filePath, _settings);
+                SyncSavedProfilesFromSettings();
                 if (config is null)
                 {
                     continue;
@@ -304,6 +313,7 @@ public sealed class MainViewModel : ViewModelBase
         }
 
         var config = _dialogService.ShowImportDialog(doc.FilePath, _settings);
+        SyncSavedProfilesFromSettings();
         if (config is null)
         {
             return;

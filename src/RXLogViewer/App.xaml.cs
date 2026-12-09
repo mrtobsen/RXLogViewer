@@ -24,7 +24,7 @@ public partial class App : Application
 
         var fileService = new LogFileService();
         var settingsService = new SettingsService();
-        var dialogService = new DialogService(fileService);
+        var dialogService = new DialogService(fileService, settingsService);
 
         var mainViewModel = new MainViewModel(fileService, settingsService, dialogService);
         var mainWindow = new MainWindow(mainViewModel);

@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace RXLogViewer.Models;
 
 public sealed class ImportConfiguration
@@ -34,7 +36,11 @@ public sealed class SavedImportProfile
     public bool SkipEmptyLines { get; set; } = true;
     public bool IsDefault { get; set; }
 
+    [JsonIgnore]
     public string DisplayName => IsDefault ? $"★ {Name} (Standard)" : Name;
+
+    [JsonIgnore]
+    public string PresetShortDescription => LogPatternPreset.FindById(PresetId).DisplayName;
 
     public SavedImportProfile Clone() => new()
     {

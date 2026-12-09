@@ -10,10 +10,12 @@ namespace RXLogViewer.Services;
 public sealed class DialogService : IDialogService
 {
     private readonly LogFileService _fileService;
+    private readonly SettingsService _settingsService;
 
-    public DialogService(LogFileService fileService)
+    public DialogService(LogFileService fileService, SettingsService settingsService)
     {
         _fileService = fileService;
+        _settingsService = settingsService;
     }
 
     public IReadOnlyList<string> ShowOpenFilesDialog(string? initialDirectory)
@@ -21,7 +23,7 @@ public sealed class DialogService : IDialogService
         var dialog = new OpenFileDialog
         {
             Title = "NLog-Datei(en) öffnen",
-            Filter = "Log-Dateien (*.log;*.txt;*.jsonl;*.json;*.csv)|*.log;*.txt;*.jsonl;*.json;*.csv|Alle Dateien (*.*)|*.*",
+            Filter = "Log-Dateien (*.log;*.xlog;*.txt;*.jsonl;*.json;*.csv)|*.log;*.xlog;*.txt;*.jsonl;*.json;*.csv|XLog-Dateien (*.xlog)|*.xlog|Alle Dateien (*.*)|*.*",
             CheckFileExists = true,
             Multiselect = true
         };
@@ -38,7 +40,12 @@ public sealed class DialogService : IDialogService
 
     public ImportConfiguration? ShowImportDialog(string filePath, UserSettings settings)
     {
-        var vm = new ImportDialogViewModel(filePath, settings, _fileService);
+        var vm = new ImportDialogViewModel(
+            filePath,
+            settings,
+            _fileService,
+            onSettingsChanged: () => _settingsService.Save(settings));
+
         var window = new ImportDialogWindow(vm)
         {
             Owner = Application.Current?.MainWindow
